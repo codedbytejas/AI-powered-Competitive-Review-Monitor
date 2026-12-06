@@ -1,9 +1,11 @@
 import http from 'node:http'
-import fs from 'node:fs/promises'
+import fs from 'node:fs'
+import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { createApiHandler, parseGeminiApiKeys } from './gemini.ts'
 
 const DIST_DIR = path.resolve(import.meta.dirname, '..', 'dist')
+const INDEX_FILE = path.join(DIST_DIR, 'index.html')
 const PORT = Number(process.env.PORT) || 4173
 const HOST = process.env.HOST || '0.0.0.0'
 
@@ -23,34 +25,34 @@ const MIME_TYPES: Record<string, string> = {
   '.csv': 'text/csv; charset=utf-8',
 }
 
+function buildStaticFileIndex(rootDir: string): Map<string, string> {
+  const index = new Map<string, string>()
+  if (!fs.existsSync(rootDir)) return index
+
+  const walk = (currentDir: string, urlPrefix: string) => {
+    for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
+      const fullPath = path.join(currentDir, entry.name)
+      const urlPath = `${urlPrefix}/${entry.name}`
+      if (entry.isDirectory()) {
+        walk(fullPath, urlPath)
+      } else if (entry.isFile()) {
+        index.set(urlPath, fullPath)
+      }
+    }
+  }
+
+  walk(rootDir, '')
+  const rootHtml = index.get('/index.html')
+  if (rootHtml) index.set('/', rootHtml)
+  return index
+}
+
+const STATIC_FILES = buildStaticFileIndex(DIST_DIR)
+
 function setSecurityHeaders(res: http.ServerResponse) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('X-Frame-Options', 'DENY')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-}
-
-async function resolveStaticFile(pathname: string): Promise<string | null> {
-  let decoded: string
-  try {
-    decoded = decodeURIComponent(pathname)
-  } catch {
-    return null
-  }
-  const rel = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '')
-  const candidate = path.resolve(DIST_DIR, rel)
-  if (
-    !candidate.startsWith(DIST_DIR + path.sep) &&
-    candidate !== path.join(DIST_DIR, 'index.html')
-  ) {
-    return null
-  }
-  try {
-    const stat = await fs.stat(candidate)
-    if (stat.isFile()) return candidate
-  } catch {
-    // fall through to SPA index handling
-  }
-  return null
 }
 
 const handleApi = createApiHandler(() => ({
@@ -85,11 +87,10 @@ const server = http.createServer(async (req, res) => {
     return
   }
 
-  const staticPath = await resolveStaticFile(pathname)
-  const targetFile = staticPath ?? path.join(DIST_DIR, 'index.html')
+  const targetFile = STATIC_FILES.get(pathname) ?? INDEX_FILE
 
   try {
-    const data = await fs.readFile(targetFile)
+    const data = await fsp.readFile(targetFile)
     const ext = path.extname(targetFile).toLowerCase()
     res.statusCode = 200
     res.setHeader('Content-Type', MIME_TYPES[ext] ?? 'application/octet-stream')
