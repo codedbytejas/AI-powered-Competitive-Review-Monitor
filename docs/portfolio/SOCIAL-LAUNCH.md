@@ -1,6 +1,6 @@
 # Social Launch & Portfolio Announcement Drafts
 
-> Fill in your live deployment URL and attach screenshots captured per [docs/assets/VISUAL-ASSETS-GUIDE.md](../assets/VISUAL-ASSETS-GUIDE.md) before publishing.
+> Attach screenshots captured per [docs/assets/VISUAL-ASSETS-GUIDE.md](../assets/VISUAL-ASSETS-GUIDE.md) before publishing.
 
 ## LinkedIn Launch Post
 
@@ -19,7 +19,7 @@ Under the hood:
 - Audited end-to-end with 16 automated QA tests, CodeQL, and GitHub Actions CI
 
 Repo: https://github.com/codedbytejas/AI-powered-Competitive-Review-Monitor
-Live Demo: `<ADD_YOUR_DEPLOYED_DEMO_URL>/?demo=1`
+Live App: https://ai-powered-competitive-review-monitor.onrender.com
 
 Would love feedback from PMs and engineers on how you validate LLM outputs in production workflows!
 
