@@ -6,6 +6,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6.svg)](tsconfig.json)
 [![React](https://img.shields.io/badge/React-19-149ECA.svg)](package.json)
+[![Live App](https://img.shields.io/badge/Live%20App-Render-46E3B7.svg)](https://ai-powered-competitive-review-monitor.onrender.com)
+
+**Live Deployment:** [https://ai-powered-competitive-review-monitor.onrender.com](https://ai-powered-competitive-review-monitor.onrender.com) *(Render Free tier may take ~30–50s to wake on cold start)*
 
 > 📸 *Capture your real dashboard screenshot at `1440×900` using [docs/assets/VISUAL-ASSETS-GUIDE.md](docs/assets/VISUAL-ASSETS-GUIDE.md) and save to `docs/assets/hero-dashboard.png` to display the hero image here.*
 
