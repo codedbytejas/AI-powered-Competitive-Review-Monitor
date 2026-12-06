@@ -410,7 +410,7 @@ export function parseFeedPayload(rawBody: string, fallbackUrl: string): Collecte
           ? (parsed as { reviews: unknown[] }).reviews
           : []
     return arr
-      .map((item) => {
+      .map((item): CollectedFeedReview | null => {
         const obj = item as Record<string, unknown>
         const text = String(
           obj.reviewText ??
@@ -645,26 +645,27 @@ function createRateLimiter(windowMs: number, maxRequests: number) {
   }
 }
 
-export function createGeminiMiddlewarePlugin(
+export function createApiHandler(
   getEnv: () => { apiKeys: string[]; model: string },
-): Plugin {
+): (req: IncomingMessage, res: ServerResponse) => Promise<boolean> {
   let activeKeyIndex = 0
   const allowAnalyze = createRateLimiter(60_000, 40)
   const allowFeed = createRateLimiter(60_000, 15)
 
-  const attach = (server: ViteDevServer | PreviewServer) => {
-    server.middlewares.use('/api/ai-status', (req, res, next) => {
-      if (req.method !== 'GET') return next()
+  return async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
+    const pathname = (req.url || '/').split('?')[0]
+
+    if (pathname === '/api/ai-status' && req.method === 'GET') {
       const { apiKeys, model } = getEnv()
       sendJson(res, 200, {
         geminiConfigured: apiKeys.length > 0,
         keyCount: apiKeys.length,
         model: model || DEFAULT_MODEL,
       })
-    })
+      return true
+    }
 
-    server.middlewares.use('/api/prompt-templates', (req, res, next) => {
-      if (req.method !== 'GET') return next()
+    if (pathname === '/api/prompt-templates' && req.method === 'GET') {
       sendJson(res, 200, {
         extractionPrompt: buildGeminiPrompt('{{reviewText}}', 4),
         clusteringPrompt: buildThemeClusteringPrompt([
@@ -672,15 +673,15 @@ export function createGeminiMiddlewarePlugin(
           { label: 'Search performance', category: 'complaint', count: 2 },
         ]),
       })
-    })
+      return true
+    }
 
-    server.middlewares.use('/api/collect-feed', async (req, res, next) => {
-      if (req.method !== 'POST') return next()
+    if (pathname === '/api/collect-feed' && req.method === 'POST') {
       if (!allowFeed(req)) {
         sendJson(res, 429, {
           error: 'Rate limit exceeded for feed collection. Try again in a minute.',
         })
-        return
+        return true
       }
       try {
         const body = await readJsonBody(req)
@@ -697,18 +698,18 @@ export function createGeminiMiddlewarePlugin(
         const status = msg.includes('blocked') ? 403 : 400
         sendJson(res, status, { error: msg })
       }
-    })
+      return true
+    }
 
-    server.middlewares.use('/api/analyze-review', async (req, res, next) => {
-      if (req.method !== 'POST') return next()
+    if (pathname === '/api/analyze-review' && req.method === 'POST') {
       if (!allowAnalyze(req)) {
         sendJson(res, 429, { error: 'Rate limit exceeded for AI analysis. Try again in a minute.' })
-        return
+        return true
       }
       const { apiKeys, model } = getEnv()
       if (apiKeys.length === 0) {
         sendJson(res, 503, { error: 'No GEMINI_API_KEY configured on the server.' })
-        return
+        return true
       }
       try {
         const body = await readJsonBody(req)
@@ -716,11 +717,11 @@ export function createGeminiMiddlewarePlugin(
         const rating = typeof body.rating === 'number' ? body.rating : null
         if (!reviewText) {
           sendJson(res, 400, { error: 'reviewText is required.' })
-          return
+          return true
         }
         if (reviewText.length > MAX_REVIEW_CHARS) {
           sendJson(res, 400, { error: `reviewText exceeds ${MAX_REVIEW_CHARS} character limit.` })
-          return
+          return true
         }
         const result = await analyzeWithGeminiFailover(
           apiKeys,
@@ -740,6 +741,22 @@ export function createGeminiMiddlewarePlugin(
         const msg = err instanceof Error ? err.message : 'Gemini analysis failed.'
         sendJson(res, 502, { error: msg })
       }
+      return true
+    }
+
+    return false
+  }
+}
+
+export function createGeminiMiddlewarePlugin(
+  getEnv: () => { apiKeys: string[]; model: string },
+): Plugin {
+  const handleApi = createApiHandler(getEnv)
+
+  const attach = (server: ViteDevServer | PreviewServer) => {
+    server.middlewares.use(async (req, res, next) => {
+      if (await handleApi(req, res)) return
+      next()
     })
   }
 

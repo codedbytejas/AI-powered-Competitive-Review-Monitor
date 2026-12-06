@@ -38,7 +38,30 @@ Open `http://localhost:5173/?demo=1` (or click **Continue in Demo Mode** on `/lo
 
 ---
 
-## Option 3 — Production Hosting (Vercel / Netlify / Cloudflare Pages + Supabase Edge Functions)
+## Option 3 — Production Hosting on Render (Recommended Full-Stack Node Web Service)
+
+This repository includes a [`render.yaml`](../render.yaml) Blueprint and compiled production server (`server/start.ts` → `dist-server/start.js`) that serves `dist/` (with SPA fallback) alongside `/healthz` and all `/api/*` Gemini & SSRF-hardened feed endpoints on Render's `$PORT`.
+
+### Deploy via Render Blueprint (`render.yaml`) or Manual Web Service
+1. Sign in to [Render](https://dashboard.render.com) with GitHub.
+2. Click **New + → Blueprint** (or **New + → Web Service**) and connect `codedbytejas/AI-powered-Competitive-Review-Monitor`.
+   - **Runtime:** `Node` (`NODE_VERSION=22`)
+   - **Build Command:** `npm ci --include=dev && npm run build`
+   - **Start Command:** `npm start`
+   - **Health Check Path:** `/healthz`
+3. Configure **Environment Variables** in Render (leaving Supabase blank launches **Local Sandbox Mode** automatically at `https://<your-app>.onrender.com/?demo=1`; filling them enables full stack):
+   - `VITE_SUPABASE_URL` *(public Vite var, baked at build time)*
+   - `VITE_SUPABASE_ANON_KEY` *(public Vite var, baked at build time)*
+   - `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GEMINI_API_KEY_3` *(server-only)*
+   - `GEMINI_MODEL=gemini-2.5-flash`
+4. **Update Supabase Auth Redirect URLs** (when Supabase is enabled):
+   - In Supabase Dashboard → **Authentication → URL Configuration**, add your Render URL (`https://<your-app>.onrender.com` and `https://<your-app>.onrender.com/**`) to **Site URL** / **Redirect URLs** so email verification and login redirects work cleanly.
+
+> **Free plan note:** Render's Free Web Service spins down after ~15 minutes of inactivity and wakes automatically on the next HTTP request (~30–50s cold start). If you change `VITE_*` variables after initial deploy, trigger **Manual Deploy → Clear build cache & deploy** so Vite rebuilds `dist/`.
+
+---
+
+## Option 4 — Static CDN Hosting (Vercel / Netlify / Cloudflare Pages + Supabase Edge Functions)
 
 Because Vite's dev middleware (`server/gemini.ts`) does not run on static CDN hosts, production deployments use the Supabase Edge Function (`supabase/functions/analyze-review/index.ts`) for AI calls.
 

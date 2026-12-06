@@ -28,8 +28,9 @@
   ],
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && tsc -p tsconfig.server.json && vite build",
     "preview": "vite preview",
+    "start": "node dist-server/start.js",
     "typecheck": "node_modules/.bin/tsc -b",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

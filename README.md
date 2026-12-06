@@ -79,7 +79,7 @@ Open **`http://localhost:5173/?demo=1`** to jump straight into a pre-seeded Loca
    ```bash
    cp .env.example .env
    ```
-3. Run `npm run dev` (or deploy `supabase/functions/analyze-review` + static `dist/` build for production via [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+3. Run `npm run dev` locally, or deploy directly to **Render** via [`render.yaml`](render.yaml) (`npm ci --include=dev && npm run build` / `npm start`) or static CDNs + `supabase/functions/analyze-review` using [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
