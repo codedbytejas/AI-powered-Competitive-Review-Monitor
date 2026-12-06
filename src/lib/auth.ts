@@ -101,42 +101,63 @@ function initAuthListener() {
     }
   }
 
-  supabase.auth.onAuthStateChange(async (_event: string, session: SupabaseSessionLike | null) => {
-    const authUser = session?.user
-    if (authUser) {
-      const metaName =
-        typeof authUser.user_metadata?.full_name === 'string'
-          ? authUser.user_metadata.full_name
-          : null
-      const fullName = await resolveProfileName(authUser.id, metaName)
-      broadcast({
-        user: { id: authUser.id, email: authUser.email ?? '', full_name: fullName },
-        loading: false,
-      })
-    } else {
-      broadcast({ user: null, loading: false })
+  let settled = false
+  const authSafetyTimer =
+    typeof window !== 'undefined'
+      ? window.setTimeout(() => {
+          if (!settled && currentAuthState.loading) {
+            broadcast({ user: null, loading: false })
+          }
+        }, 4000)
+      : null
+
+  const applySession = (session: SupabaseSessionLike | null) => {
+    settled = true
+    if (authSafetyTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(authSafetyTimer)
     }
+    const authUser = session?.user
+    if (!authUser) {
+      broadcast({ user: null, loading: false })
+      return
+    }
+    const metaName =
+      typeof authUser.user_metadata?.full_name === 'string'
+        ? authUser.user_metadata.full_name
+        : null
+    broadcast({
+      user: { id: authUser.id, email: authUser.email ?? '', full_name: metaName },
+      loading: false,
+    })
+
+    // Defer profile lookup out of the auth lock callback to avoid Supabase v2 getSession deadlock
+    setTimeout(() => {
+      void resolveProfileName(authUser.id, metaName).then((fullName) => {
+        if (
+          fullName &&
+          currentAuthState.user?.id === authUser.id &&
+          currentAuthState.user.full_name !== fullName
+        ) {
+          broadcast({
+            user: { ...currentAuthState.user, full_name: fullName },
+            loading: false,
+          })
+        }
+      })
+    }, 0)
+  }
+
+  supabase.auth.onAuthStateChange((_event: string, session: SupabaseSessionLike | null) => {
+    applySession(session)
   })
 
   supabase.auth
     .getSession()
-    .then(async ({ data: { session } }: { data: { session: SupabaseSessionLike | null } }) => {
-      if (session?.user) {
-        const metaName =
-          typeof session.user.user_metadata?.full_name === 'string'
-            ? session.user.user_metadata.full_name
-            : null
-        const fullName = await resolveProfileName(session.user.id, metaName)
-        broadcast({
-          user: { id: session.user.id, email: session.user.email ?? '', full_name: fullName },
-          loading: false,
-        })
-      } else {
-        broadcast({ user: null, loading: false })
-      }
+    .then(({ data: { session } }: { data: { session: SupabaseSessionLike | null } }) => {
+      applySession(session)
     })
     .catch(() => {
-      broadcast({ user: null, loading: false })
+      applySession(null)
     })
 }
 
