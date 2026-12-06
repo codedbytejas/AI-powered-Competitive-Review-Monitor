@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useSyncExternalStore } from 'react'
 import { supabase, isSupabaseConfigured } from './supabase'
 
 export interface AuthUser {
@@ -14,14 +14,14 @@ export interface AuthState {
 }
 
 const DEMO_SESSION_KEY = 'reviewradar_demo_session_v1'
-const listeners = new Set<(state: AuthState) => void>()
+const listeners = new Set<() => void>()
 
 let currentAuthState: AuthState = { user: null, loading: true }
 let initialized = false
 
 function broadcast(next: AuthState) {
   currentAuthState = next
-  listeners.forEach((fn) => fn(next))
+  listeners.forEach((fn) => fn())
 }
 
 function readDemoUser(): AuthUser | null {
@@ -161,21 +161,21 @@ function initAuthListener() {
     })
 }
 
+function subscribeAuth(listener: () => void): () => void {
+  initAuthListener()
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+function getAuthSnapshot(): AuthState {
+  initAuthListener()
+  return currentAuthState
+}
+
 export function useAuth(): AuthState {
-  const [state, setState] = useState<AuthState>(() => {
-    initAuthListener()
-    return currentAuthState
-  })
-
-  useEffect(() => {
-    initAuthListener()
-    listeners.add(setState)
-    return () => {
-      listeners.delete(setState)
-    }
-  }, [])
-
-  return state
+  return useSyncExternalStore(subscribeAuth, getAuthSnapshot, getAuthSnapshot)
 }
 
 export async function signUp(full_name: string, email: string, password: string) {
