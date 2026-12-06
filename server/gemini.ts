@@ -379,15 +379,19 @@ export function isRobotsPathAllowed(robotsTxt: string, targetPath: string): bool
   return !disallows.some((prefix) => prefix === '/' || targetPath.startsWith(prefix))
 }
 
+const XML_ENTITY_MAP: Record<string, string> = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+}
+
 function decodeXmlEntities(text: string): string {
   return text
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
     .replace(/<[^>]+>/g, ' ')
+    .replace(/&(amp|lt|gt|quot|#39);/g, (match) => XML_ENTITY_MAP[match] ?? match)
     .replace(/\s+/g, ' ')
     .trim()
 }
